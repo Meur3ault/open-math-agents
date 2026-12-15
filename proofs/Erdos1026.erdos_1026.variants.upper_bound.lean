@@ -1,6 +1,8 @@
 import FormalConjectures.ErdosProblems.«1026»
 
-/-! Upper bound for Erdős Problem 1026 via Cambie's block construction. -/
+/- Adapted from Cambie's block construction in the accepted proof.
+   https://github.com/lefttosolve2/open-math-agents/blob/47bc30bbbc6a3dc35327306046680596439cfe8c/proofs/Erdos1026.erdos_1026.variants.upper_bound.lean
+   Compare the block and position projections directly on the chosen subsequence. -/
 
 theorem OMA.solution : type_of% @Erdos1026.erdos_1026.variants.upper_bound := by
   intro c hc
@@ -11,24 +13,29 @@ theorem OMA.solution : type_of% @Erdos1026.erdos_1026.variants.upper_bound := by
   let k := N + 1
   let M : ℝ := (k * k + 1) / ε
   let x (i : Fin (k * k)) : ℝ := M + (i.1 / k * k + (k - i.1 % k) : ℕ)
-  have hcmp {i j : Fin (k * k)} (hij : i < j) :
+  have H {i j : Fin (k * k)} (o : i < j) :
       (i.divNat < j.divNat ∧ x i < x j) ∨ (i.modNat < j.modNat ∧ x j < x i) := by
-    rcases (Nat.div_le_div_right (c := k) hij.le).lt_or_eq with h | h
+    rcases (Nat.div_le_div_right (c := k) o.le).lt_or_eq with h | h
     · exact .inl ⟨h, by
         dsimp [x]; gcongr 1; norm_cast
         have : i.1 / k * k + k ≤ j.1 / k * k := by nlinarith
         have : j.1 % k < k := j.modNat.2; omega⟩
     · have hm : i.1 % k < j.1 % k := by
         have := h ▸ Nat.div_add_mod i.1 k; have := Nat.div_add_mod j.1 k; omega
-      exact .inr ⟨hm, by dsimp [x]; rw [h]; gcongr; norm_cast; exact i.modNat.2⟩
+      exact .inr ⟨hm, by dsimp [x]; rw [h]; gcongr; exact i.modNat.2⟩
   obtain ⟨_, ⟨I, hI, rfl⟩, hS⟩ := hN (k * k) (by dsimp [k]; nlinarith) x
-    (fun i j h => by
-      by_contra! e
-      rcases e.lt_or_gt with o | o <;> rcases hcmp o with ⟨_, _⟩ | ⟨_, _⟩ <;> linarith)
+    (by intro i j h; by_contra! e; rcases e.lt_or_gt with o|o <;> have := H o <;> grind)
     fun i => by positivity
-  have ⟨f, hf⟩ : ∃ f : I → Fin k, StrictMono f := hI.elim
-    (fun g => ⟨(·.1.divNat), fun a b o => (hcmp o).elim (·.1) fun h => absurd (g a.2 b.2 o.le) h.2.not_ge⟩)
-    (fun g => ⟨(·.1.modNat), fun a b o => (hcmp o).elim (fun h => absurd (g a.2 b.2 o.le) h.2.not_ge) (·.1)⟩)
+  have ⟨f, hf⟩ : ∃ f : I → Fin k, StrictMono f := by
+    rcases hI with g|g
+    refine ⟨(·.1.divNat), ?_⟩
+    swap
+    refine ⟨(·.1.modNat), ?_⟩
+    all_goals
+      intro a b o
+      have := g a.2 b.2 o.le
+      have := H o
+      grind
   have : I.card ≤ k := by simpa using Fintype.card_le_of_injective f hf.injective
   have hk : (0 : ℝ) < k := by positivity
   rw [Nat.cast_mul, Real.sqrt_mul_self hk.le, show c - ε = 1 + ε by ring] at hS
